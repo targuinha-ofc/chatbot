@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Métricas operacionais e consumo de IA do Campo Aberto.">
+    <title>Centro de Comando | Campo Aberto</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="dashboard.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+</head>
+<body>
+    <main class="dashboard-shell">
+        <header class="dashboard-topbar">
+            <a class="dashboard-brand" href="index.html">Campo Aberto <span>/ Centro de Comando</span></a>
+            <button class="logout-button" id="dashboard-logout" type="button" title="Sair do painel">Sair</button>
+        </header>
+
+        <section class="dashboard-heading">
+            <p class="eyebrow">Operações e custos</p>
+            <h1>Centro de comando</h1>
+            <p>Acompanhe o uso da IA e a atividade do serviço.</p>
+        </section>
+
+        <p class="dashboard-status" id="dashboard-status" role="status">Carregando métricas...</p>
+
+        <section class="metric-grid" aria-label="Indicadores principais">
+            <article class="metric-panel">
+                <p>Tokens acumulados</p>
+                <strong id="metric-total-tokens">0</strong>
+                <span>Consumo total registrado</span>
+            </article>
+            <article class="metric-panel">
+                <p>Tokens hoje</p>
+                <strong id="metric-tokens-today">0</strong>
+                <span>Atualização em tempo real</span>
+            </article>
+            <article class="metric-panel">
+                <p>Respostas da IA</p>
+                <strong id="metric-ai-replies">0</strong>
+                <span><b id="metric-replies-today">0</b> hoje</span>
+            </article>
+            <article class="metric-panel">
+                <p>Usuários cadastrados</p>
+                <strong id="metric-users">0</strong>
+                <span><b id="metric-messages">0</b> registros de mensagem</span>
+            </article>
+        </section>
+
+        <section class="chart-grid" aria-label="Gráficos de atividade">
+            <article class="chart-panel chart-primary">
+                <header class="chart-heading">
+                    <div><p class="eyebrow">Consumo</p><h2>Tokens por dia</h2></div>
+                    <span>Últimos 30 dias</span>
+                </header>
+                <div class="chart-frame"><canvas id="graficoTokens" aria-label="Tokens gastos por dia" role="img"></canvas></div>
+            </article>
+            <article class="chart-panel">
+                <header class="chart-heading">
+                    <div><p class="eyebrow">Demanda</p><h2>Horários de pico</h2></div>
+                    <span>Últimas 24 horas · UTC</span>
+                </header>
+                <div class="chart-frame"><canvas id="graficoPicos" aria-label="Respostas de IA por hora" role="img"></canvas></div>
+            </article>
+        </section>
+    </main>
+    <script src="dashboard.js"></script>
+</body>
+</html>
