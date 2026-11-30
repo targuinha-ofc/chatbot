@@ -27,7 +27,8 @@ Por fim, a sprint multimodal adicionou upload de imagens para o Cloudinary, aná
 ```mermaid
 flowchart LR
     U[Usuário no navegador] --> F[Frontend public/]
-    F -->|POST /api/chat| E[Express no Node.js]
+    F -->|POST /api/chat/conversa autenticado| E[Express no Node.js]
+    X[Cliente externo] -->|POST /api/chat público| E
     E --> C[chatController]
     C -->|Histórico| M[(MongoDB Atlas)]
     C -->|Prompt + contexto| G[Google Gemini API]
@@ -100,7 +101,8 @@ As respostas passam por `marked.parse()` para exibir títulos, listas e blocos d
 
 - Conexão real com o MongoDB Atlas confirmada.
 - `GET /api/status` retornando HTTP 200.
-- `POST /api/chat` sem pergunta retornando HTTP 400.
+- `POST /api/chat` sem pergunta retornando HTTP 400, sem exigir autenticação ou MongoDB.
+- Frontend autenticado utilizando `POST /api/chat/conversa` para manter o histórico do usuário.
 - Frontend carregando em `http://localhost:3000`.
 - Bibliotecas `marked.js` e DOMPurify carregadas no navegador.
 - Envio de mensagem com `Enter` confirmado.

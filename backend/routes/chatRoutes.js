@@ -21,7 +21,7 @@ router.post('/vision', (req, res, next) => {
 		return next();
 	});
 }, analisarImagem);
-router.post('/', conversar);
+router.post('/conversa', conversar);
 router.delete('/limpar', limparMemoria);
 
 module.exports = router;

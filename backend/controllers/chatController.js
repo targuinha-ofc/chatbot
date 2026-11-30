@@ -8,11 +8,12 @@ cloudinary.config({
     api_key: process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET
 });
-const modelosDisponiveis = [
+const modelosDisponiveis = [...new Set([
+    process.env.GEMINI_MODEL,
     'gemini-3.8-flash',
     'gemini-3.7-flash',
     'gemini-flash-latest'
-];
+].filter(Boolean))];
 const declaracaoClima = {
     name: 'buscarClimaTempoReal',
     description: 'Obtém a temperatura e a descrição do clima atual de uma cidade. Use quando a pergunta envolver tempo, temperatura ou chuva.',
@@ -60,6 +61,47 @@ async function conversar(req, res) {
             { usuarioId, role: 'user', parts: [{ text: textoPergunta }] },
             { usuarioId, role: 'model', parts: [{ text: resposta }] }
         ]);
+
+        return res.status(200).json({ sucesso: true, resposta });
+    } catch (erro) {
+        console.error('Erro no servidor:', erro.message);
+
+        if (erro.message.includes('[429')) {
+            return res.status(429).json({
+                erro: 'Limite da API Gemini atingido. Aguarde alguns segundos e tente novamente.'
+            });
+        }
+
+        if (erro.message.includes('[503')) {
+            return res.status(503).json({
+                erro: 'O serviço Gemini está temporariamente indisponível. Tente novamente em instantes.'
+            });
+        }
+
+        return res.status(500).json({ erro: 'Erro interno no servidor de IA.' });
+    }
+}
+
+async function conversarPublico(req, res) {
+    const { pergunta } = req.body || {};
+
+    if (typeof pergunta !== 'string' || !pergunta.trim()) {
+        return res.status(400).json({
+            erro: "Você precisa enviar uma 'pergunta' no formato JSON."
+        });
+    }
+
+    try {
+        const textoPergunta = pergunta.trim();
+        console.log(`Nova pergunta recebida: "${textoPergunta}"`);
+
+        const prompt = [
+            'Você é um robô sarcástico, mas prestativo.',
+            'Responda em português do Brasil.',
+            `Responda à seguinte pergunta: ${textoPergunta}`
+        ].join(' ');
+        const resultado = await gerarComFallback(prompt, []);
+        const resposta = resultado.response.text();
 
         return res.status(200).json({ sucesso: true, resposta });
     } catch (erro) {
@@ -143,7 +185,9 @@ async function analisarImagem(req, res) {
 
     try {
         const urlImagem = await enviarParaCloudinary(req.file.buffer);
-        const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash-lite' });
+        const model = genAI.getGenerativeModel({
+            model: process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite'
+        });
         const resultado = await gerarComRetry(() => model.generateContent([
             { text: prompt },
             {
@@ -300,4 +344,4 @@ async function gerarComRetry(operacao) {
     }
 }
 
-module.exports = { conversar, limparMemoria, listarHistorico, analisarImagem };
+module.exports = { conversar, conversarPublico, limparMemoria, listarHistorico, analisarImagem };

@@ -123,7 +123,7 @@ async function enviarPergunta(event) {
             body.append('prompt', texto);
             body.append('imagem', arquivo);
         }
-        const response = await fetch(`${apiBaseUrl}${arquivo ? '/api/chat/vision' : '/api/chat'}`, {
+        const response = await fetch(`${apiBaseUrl}${arquivo ? '/api/chat/vision' : '/api/chat/conversa'}`, {
             method: 'POST',
             headers: headersAutenticados(!arquivo),
             body

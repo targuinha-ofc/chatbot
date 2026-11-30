@@ -5,24 +5,14 @@ const express = require('express');
 const mongoose = require('mongoose');
 const authRoutes = require('./routes/authRoutes');
 const chatRoutes = require('./routes/chatRoutes');
+const { conversarPublico } = require('./controllers/chatController');
 
 const apiKey = process.env.GEMINI_API_KEY;
 const mongoUri = process.env.MONGO_URI;
-const jwtSecret = process.env.JWT_SECRET;
 const porta = process.env.PORT || 3000;
 
 if (!apiKey) {
     console.error('ERRO: GEMINI_API_KEY não encontrada.');
-    process.exit(1);
-}
-
-if (!mongoUri) {
-    console.error('ERRO: MONGO_URI não encontrada.');
-    process.exit(1);
-}
-
-if (!jwtSecret) {
-    console.error('ERRO: JWT_SECRET não encontrada.');
     process.exit(1);
 }
 
@@ -46,6 +36,10 @@ app.get('/api/health', (req, res) => {
 let conexaoMongo;
 
 function conectarMongo() {
+    if (!mongoUri) {
+        return Promise.reject(new Error('MONGO_URI não configurada.'));
+    }
+
     if (!conexaoMongo) {
         conexaoMongo = mongoose.connect(mongoUri)
             .then(() => console.log('Conectado ao MongoDB Atlas.'))
@@ -58,30 +52,25 @@ function conectarMongo() {
     return conexaoMongo;
 }
 
-app.use(async (req, res, next) => {
+async function exigirMongo(req, res, next) {
     try {
         await conectarMongo();
-        next();
+        return next();
     } catch (erro) {
         console.error('ERRO ao conectar ao MongoDB Atlas:', erro.message);
-        res.status(503).json({ erro: 'Banco de dados indisponível.' });
+        return res.status(503).json({ erro: 'Banco de dados indisponível.' });
     }
-});
+}
 
-app.use('/api/auth', authRoutes);
-app.use('/api/chat', chatRoutes);
+app.post('/api/chat', conversarPublico);
+app.use('/api/auth', exigirMongo, authRoutes);
+app.use('/api/chat', exigirMongo, chatRoutes);
 
 if (require.main === module) {
-    conectarMongo()
-        .then(() => {
-            app.listen(porta, () => {
-                console.log(`Servidor da IA rodando em http://localhost:${porta}`);
-            });
-        })
-        .catch((erro) => {
-            console.error('ERRO ao conectar ao MongoDB Atlas:', erro.message);
-            process.exitCode = 1;
-        });
+    app.listen(porta, () => {
+        console.log(`Servidor da IA rodando em http://localhost:${porta}`);
+        console.log(`Rota disponível: POST http://localhost:${porta}/api/chat`);
+    });
 }
 
 module.exports = app;

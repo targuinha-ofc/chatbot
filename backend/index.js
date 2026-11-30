@@ -10,20 +10,22 @@ if (!apiKey) {
 }
 
 const genAI = new GoogleGenerativeAI(apiKey);
-const modelosDisponiveis = [
+const modelosDisponiveis = [...new Set([
+    process.env.GEMINI_MODEL,
     'gemini-3.8-flash',
     'gemini-3.7-flash',
     'gemini-flash-latest'
-];
+].filter(Boolean))];
 
 async function executarAgente() {
     try {
         console.log('Conectando aos servidores do Google...');
 
         const prompt = [
-            'Explique o que é uma API em exatamente um parágrafo curto.',
+            'Explique o que é JavaScript em exatamente um parágrafo curto.',
             'Responda em português do Brasil.',
-            'Use a personalidade de um narrador de futebol empolgado, com humor leve.',
+            'Fale como um cientista maluco, empolgado e bem-humorado.',
+            'Use uma explicação simples e tecnicamente correta.',
             'Não use listas, títulos ou mais de um parágrafo.'
         ].join(' ');
 
