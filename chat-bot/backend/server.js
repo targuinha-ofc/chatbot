@@ -33,8 +33,14 @@ const app = express();
 // O Render fica atrás de um proxy; necessário para o rate limit ver o IP real.
 app.set('trust proxy', 1);
 
+// Domínios de produção/preview do projeto "frontend" no time targuinha-ofcs na Vercel.
+const origemVercelDoProjeto = /^https:\/\/frontend(-[a-z0-9-]+)?-targuinha-ofcs-projects\.vercel\.app$/;
+
 app.use(cors({
-    origin: (origem, callback) => callback(null, !origem || origensCors.has(origem))
+    origin: (origem, callback) => callback(
+        null,
+        !origem || origensCors.has(origem) || origemVercelDoProjeto.test(origem)
+    )
 }));
 app.use(express.json({ limit: '100kb' }));
 
