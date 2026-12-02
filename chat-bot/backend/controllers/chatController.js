@@ -85,6 +85,18 @@ function responderErroGemini(res, erro, mensagemPadrao) {
         });
     }
 
+    if (erro.message.includes('[404')) {
+        return res.status(502).json({
+            erro: 'Nenhum modelo Gemini configurado foi encontrado. Verifique GEMINI_MODEL e GEMINI_VISION_MODEL no Render.'
+        });
+    }
+
+    if (/API key|\[401|\[403/i.test(erro.message)) {
+        return res.status(502).json({
+            erro: 'A chave GEMINI_API_KEY é inválida ou não tem permissão. Verifique no Render.'
+        });
+    }
+
     return res.status(500).json({ erro: mensagemPadrao });
 }
 
@@ -226,7 +238,17 @@ async function analisarImagem(req, res) {
         const tokens = contarTokens(result);
 
         // O upload só acontece depois de a análise funcionar, evitando imagens órfãs.
-        const urlImagem = await enviarParaCloudinary(req.file.buffer);
+        // Se o Cloudinary falhar, a análise já feita não é perdida: o usuário recebe a resposta com um aviso.
+        let urlImagem = null;
+        let aviso;
+
+        try {
+            urlImagem = await enviarParaCloudinary(req.file.buffer);
+        } catch (erroUpload) {
+            console.error('Erro no upload para o Cloudinary:', erroUpload.message);
+            aviso = 'A imagem foi analisada, mas não foi possível salvá-la no Cloudinary (confira as credenciais no Render).';
+        }
+
         const usuarioId = req.usuario.id;
         const agora = Date.now();
 
@@ -235,7 +257,7 @@ async function analisarImagem(req, res) {
             { usuarioId, role: 'model', parts: [{ text: resposta }], tokensGastos: tokens, dataHora: new Date(agora + 1) }
         ]);
 
-        return res.status(200).json({ sucesso: true, resposta, imagemUrl: urlImagem });
+        return res.status(200).json({ sucesso: true, resposta, imagemUrl: urlImagem, aviso });
     } catch (erro) {
         return responderErroGemini(res, erro, 'Não foi possível analisar a imagem.');
     }
@@ -255,8 +277,9 @@ function enviarParaCloudinary(buffer) {
     });
 }
 
+// Tenta o próximo modelo quando este está sem quota, ocupado ou não existe na conta.
 function modeloIndisponivel(erro) {
-    return erro.message.includes('[429') || erro.message.includes('[503');
+    return ['[429', '[503', '[404'].some((codigo) => erro.message.includes(codigo));
 }
 
 async function gerarComFallbackVisao(partes) {

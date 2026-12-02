@@ -67,6 +67,15 @@ if (localStorage.getItem(tokenKey)) {
     mostrarChat();
 }
 
+// O servidor pode devolver HTML (502/504 do Render acordando); nesse caso mostramos algo útil.
+async function lerJson(response) {
+    try {
+        return await response.json();
+    } catch (erro) {
+        return { erro: `O servidor respondeu com erro ${response.status}. Se a API estava dormindo, aguarde um minuto e tente de novo.` };
+    }
+}
+
 function lerToken() {
     try {
         const carga = localStorage.getItem(tokenKey).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -122,7 +131,7 @@ async function autenticar(event) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
         });
-        const dados = await response.json();
+        const dados = await lerJson(response);
 
         if (!response.ok) throw new Error(dados.erro || 'Não foi possível autenticar.');
 
@@ -201,7 +210,7 @@ async function enviarPergunta(event) {
             headers: headersAutenticados(!anexo),
             body
         });
-        const dados = await response.json();
+        const dados = await lerJson(response);
 
         if (response.status === 401) return sair();
         if (!response.ok) throw new Error(dados.erro || 'Não foi possível enviar a pergunta.');
@@ -210,9 +219,9 @@ async function enviarPergunta(event) {
         else if (documento) adicionarMensagem('user', `📄 ${documento.name}: ${texto}`);
         adicionarMensagem('bot', dados.resposta, '', true);
         limparAnexos();
-        setStatus(dados.documentoTruncado
-            ? 'Documento muito longo: só o início foi analisado.'
-            : 'Memória privada sincronizada');
+        setStatus(dados.aviso
+            || (dados.documentoTruncado ? 'Documento muito longo: só o início foi analisado.' : 'Memória privada sincronizada'),
+            Boolean(dados.aviso));
     } catch (erro) {
         questionInput.value = pergunta;
         adicionarMensagem('bot', `**Erro:** ${erro.message}`);
@@ -230,7 +239,7 @@ async function limparConversa() {
             method: 'DELETE',
             headers: headersAutenticados()
         });
-        const dados = await response.json();
+        const dados = await lerJson(response);
 
         if (response.status === 401) return sair();
         if (!response.ok) throw new Error(dados.erro || 'Não foi possível limpar a conversa.');
@@ -254,7 +263,7 @@ function headersAutenticados(comJson = true) {
 async function carregarHistorico() {
     try {
         const response = await fetch(`${apiBaseUrl}/api/chat/historico`, { headers: headersAutenticados(false) });
-        const dados = await response.json();
+        const dados = await lerJson(response);
 
         if (response.status === 401) return sair();
         if (!response.ok) throw new Error(dados.erro || 'Não foi possível carregar o histórico.');
@@ -378,7 +387,7 @@ async function carregarRanking() {
 
     try {
         const response = await fetch(`${apiBaseUrl}/api/ranking`, { headers: headersAutenticados(false) });
-        const dados = await response.json();
+        const dados = await lerJson(response);
 
         if (response.status === 401) return sair();
         if (!response.ok) throw new Error(dados.erro || 'Não foi possível carregar o ranking.');

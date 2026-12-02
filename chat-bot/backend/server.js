@@ -21,7 +21,7 @@ const origensCors = new Set([
     'http://127.0.0.1:5173',
     'http://localhost:5500',
     'http://127.0.0.1:5500',
-    'https://frontend-rouge-beta-68.vercel.app',
+    'https://chatbot-flame-nu.vercel.app',
     ...(process.env.CORS_ORIGINS || '')
         .split(',')
         .map((origem) => origem.trim().replace(/\/+$/, ''))
@@ -88,7 +88,17 @@ function conectarMongo() {
 
 // Health check público: confirma que a API está viva e que o MongoDB responde.
 app.get('/api/health', async (req, res) => {
-    const base = { servico: 'campo-aberto', timestamp: new Date().toISOString() };
+    const base = {
+        servico: 'campo-aberto',
+        // Apenas true/false, nunca os valores: ajuda a achar variável faltando no Render.
+        integracoes: {
+            gemini: Boolean(process.env.GEMINI_API_KEY),
+            cloudinary: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET),
+            clima: Boolean(process.env.WEATHER_API_KEY),
+            jwt: Boolean(process.env.JWT_SECRET)
+        },
+        timestamp: new Date().toISOString()
+    };
 
     try {
         await conectarMongo();
