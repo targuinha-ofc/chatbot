@@ -1,0 +1,29 @@
+{
+  "name": "campo-aberto-backend",
+  "version": "1.0.0",
+  "description": "API do Campo Aberto",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "cli": "node index.js"
+  },
+  "engines": {
+    "node": ">=22.3.0"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "bcryptjs": "^3.0.2",
+    "cloudinary": "^2.11.0",
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.18.0",
+    "multer": "^2.4.0",
+    "pdf-parse": "^2.4.5",
+    "socket.io": "^4.8.1"
+  }
+}
