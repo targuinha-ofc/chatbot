@@ -10,6 +10,17 @@ const { conversarPublico } = require('./controllers/chatController');
 const apiKey = process.env.GEMINI_API_KEY;
 const mongoUri = process.env.MONGO_URI;
 const porta = process.env.PORT || 3000;
+const origensCors = new Set([
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:5500',
+    'http://127.0.0.1:5500',
+    'https://chatbot-flame-nu.vercel.app',
+    ...(process.env.CORS_ORIGINS || '')
+        .split(',')
+        .map((origem) => origem.trim())
+        .filter(Boolean)
+]);
 
 if (!apiKey) {
     console.error('ERRO: GEMINI_API_KEY não encontrada.');
@@ -18,7 +29,15 @@ if (!apiKey) {
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+    origin: (origem, callback) => {
+        if (!origem || origensCors.has(origem)) {
+            return callback(null, true);
+        }
+
+        return callback(null, false);
+    }
+}));
 app.use(express.json());
 
 app.get('/api/status', (req, res) => {

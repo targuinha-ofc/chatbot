@@ -1,5 +1,5 @@
 const tokenKey = 'token_saas';
-const apiBaseUrl = 'https://chatbot-1-i0i5.onrender.com';
+const apiBaseUrl = window.APP_CONFIG?.apiBaseUrl || 'http://localhost:3000';
 const authScreen = document.getElementById('auth-screen');
 const chatApp = document.getElementById('chat-app');
 const authForm = document.getElementById('auth-form');

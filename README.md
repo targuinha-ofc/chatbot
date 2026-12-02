@@ -15,9 +15,13 @@ O arquivo `render.yaml` configura um Web Service gratuito no Render com raiz `ba
 
 ### Frontend
 
-Hospede a pasta `frontend/` como site estático (por exemplo, no Vercel ou GitHub Pages). Depois de criar o serviço no Render, copie sua URL pública e atualize a constante `apiBaseUrl` no início de `frontend/app.js` para essa URL, sem acrescentar `/api/chat` — o frontend usa diferentes endpoints da API. O valor atual aponta para `https://chatbot-1-i0i5.onrender.com`; substitua-o se o Render gerar outra URL. O backend já habilita CORS para permitir a integração entre domínios.
+O frontend usa HTML, CSS e JavaScript sem Vite ou Next.js. No Vercel, configure `frontend/` como **Root Directory**. O `frontend/vercel.json` executa o build estático e gera `api-config.js` apontando para `https://chatbot-1-i0i5.onrender.com`. Se preferir, configure `API_BASE_URL` na Vercel para substituir essa URL.
 
-Para testar localmente, use `http://localhost:3000` como `apiBaseUrl` e sirva os arquivos da pasta `frontend/` por um servidor estático.
+Os domínios `https://chatbot-flame-nu.vercel.app` e `https://chatbot-1-i0i5.onrender.com` já estão configurados para produção. O Render libera a origem da Vercel no CORS; se usar um domínio personalizado na Vercel, adicione-o à variável `CORS_ORIGINS` no Render, sem barra final, e reimplante o serviço. Não use `VITE_API_URL` ou `NEXT_PUBLIC_API_URL`: este projeto não usa esses frameworks.
+
+No Render, defina `CORS_ORIGINS` com as origens exatas da Vercel, separadas por vírgula e sem barras finais, por exemplo `https://seu-projeto.vercel.app,https://www.seudominio.com`. Adicione também o domínio de produção personalizado, se houver. As origens locais `localhost` e `127.0.0.1` nas portas 5173 e 5500 já são permitidas para desenvolvimento. Reimplante o serviço depois de alterar as variáveis.
+
+Para testar localmente, sirva `frontend/` por um servidor estático e rode o backend em `http://localhost:3000`. O arquivo `frontend/api-config.js` já aponta para esse endereço local.
 
 ## Configuração
 
@@ -61,7 +65,7 @@ O CLI em `backend/index.js` pede ao Gemini uma explicação curta sobre JavaScri
 - `POST /api/chat/conversa`: recebe `{ "pergunta": "..." }` e retorna uma resposta com contexto e histórico do usuário autenticado.
 - `GET /api/chat/historico`: retorna o histórico autenticado, incluindo URLs das imagens.
 - `POST /api/chat/vision`: recebe `multipart/form-data` com `imagem` e `prompt`.
-- `DELETE /api/chat/limpar`: apaga todo o histórico salvo no MongoDB.
+- `DELETE /api/chat/limpar`: apaga o histórico do usuário autenticado no MongoDB.
 
 ### Autenticação
 
