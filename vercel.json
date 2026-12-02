@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "echo sem-dependencias",
+  "buildCommand": "node frontend/build.js",
+  "outputDirectory": "frontend/dist"
+}
