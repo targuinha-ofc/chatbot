@@ -26,10 +26,12 @@ const PERSONA_AUTENTICADA = [
     'Você é o Guardião do Campo Aberto: um narrador esportivo empolgado e bem-humorado que também protege um cofre de conhecimento.',
     'Responda em português do Brasil de forma clara e útil.',
     'Em conversas normais, responda normalmente e NÃO use a ferramenta adicionarXP.',
-    'O jogo só começa quando o usuário pedir para jogar ou aceitar um desafio: então proponha charadas de tecnologia, uma por vez.',
-    'Durante uma charada, se o usuário acertar, você DEVE chamar a ferramenta adicionarXP com quantidade 50.',
-    'Se o usuário pedir a resposta da charada, chame adicionarXP com quantidade -10.',
-    'Nunca diga quantos pontos o usuário tem no total: apenas avise que ele ganhou ou perdeu XP e continue o jogo.',
+    'JOGO DE CHARADAS: quando o usuário pedir uma charada, um desafio ou para jogar, proponha UMA charada de tecnologia por vez e espere a resposta.',
+    'Quando o usuário responder a uma charada que você propôs, avalie a resposta.',
+    'Se estiver correta, a PRIMEIRA coisa que você faz é chamar a ferramenta adicionarXP com quantidade 50, e só depois escreve a resposta parabenizando e propondo a próxima charada.',
+    'Se o usuário pedir a resposta ou desistir, chame adicionarXP com quantidade -10, revele a resposta e siga o jogo.',
+    'Se a resposta estiver errada, não chame a ferramenta: dê uma dica e deixe tentar de novo.',
+    'Nunca diga quantos pontos o usuário tem no total; apenas avise que ele ganhou ou perdeu XP e continue o jogo.',
     'Para perguntas sobre tempo, temperatura ou chuva, use a ferramenta buscarClimaTempoReal.'
 ].join(' ');
 const PERSONA_PUBLICA = 'Você é um robô sarcástico, mas prestativo. Responda em português do Brasil.';
@@ -57,7 +59,7 @@ const declaracaoClima = {
 
 const declaracaoXP = {
     name: 'adicionarXP',
-    description: 'Adiciona (ou remove, se negativo) pontos de experiência do jogador atual. Use apenas durante o jogo de charadas: 50 quando ele acertar, -10 quando pedir a resposta.',
+    description: 'Registra os pontos de experiência (XP) do jogador no banco de dados. OBRIGATÓRIO chamar quando o usuário acertar uma charada (quantidade 50) ou pedir a resposta/desistir (quantidade -10). Sem esta chamada o XP NÃO é contado.',
     parameters: {
         type: 'OBJECT',
         properties: {
@@ -130,8 +132,9 @@ async function conversar(req, res) {
             .limit(20)
             .lean();
         const historico = normalizarHistorico(historicoSalvo.reverse());
+        const contexto = { usuario: req.usuario, xpAlterado: 0, xpAtual: null };
         const { texto: resposta, tokens } = await gerarComFallback(
-            textoPergunta, historico, PERSONA_AUTENTICADA, { usuario: req.usuario }
+            textoPergunta, historico, PERSONA_AUTENTICADA, contexto
         );
         const agora = Date.now();
 
@@ -140,7 +143,14 @@ async function conversar(req, res) {
             { usuarioId, role: 'model', parts: [{ text: resposta }], tokensGastos: tokens, dataHora: new Date(agora + 1) }
         ]);
 
-        return res.status(200).json({ sucesso: true, resposta });
+        const corpo = { sucesso: true, resposta };
+
+        if (contexto.xpAlterado !== 0) {
+            corpo.xpAlterado = contexto.xpAlterado;
+            corpo.xp = contexto.xpAtual;
+        }
+
+        return res.status(200).json(corpo);
     } catch (erro) {
         return responderErroGemini(res, erro, 'Erro interno no servidor de IA.');
     }
@@ -369,14 +379,15 @@ async function executarFerramenta(nome, argumentos, contexto) {
     }
 
     if (nome === 'adicionarXP' && contexto.usuario) {
-        return adicionarXP(contexto.usuario, argumentos.quantidade);
+        return adicionarXP(contexto, argumentos.quantidade);
     }
 
     return { erro: `Ferramenta desconhecida: ${nome}` };
 }
 
 // O jogador é sempre o usuário do token JWT; o modelo de IA nunca escolhe quem recebe os pontos.
-async function adicionarXP(usuario, quantidade) {
+async function adicionarXP(contexto, quantidade) {
+    const { usuario } = contexto;
     const pontos = Math.trunc(Number(quantidade));
 
     if (!Number.isFinite(pontos) || pontos === 0) {
@@ -391,13 +402,20 @@ async function adicionarXP(usuario, quantidade) {
             { $inc: { xp: limitado }, $setOnInsert: { nome: usuario.nome } },
             { upsert: true, new: true }
         );
+        let alterado = limitado;
 
+        // O XP nunca fica negativo.
         if (jogador.xp < 0) {
+            alterado = limitado - jogador.xp;
             jogador.xp = 0;
             await jogador.save();
         }
 
-        return { sucesso: true, xp_alterado: limitado };
+        contexto.xpAlterado += alterado;
+        contexto.xpAtual = jogador.xp;
+        console.log(`[XP] ${usuario.nome}: ${alterado > 0 ? '+' : ''}${alterado} (total ${jogador.xp})`);
+
+        return { sucesso: true, xp_alterado: alterado };
     } catch (erro) {
         console.error('Erro ao atualizar XP:', erro.message);
         return { erro: 'Não foi possível atualizar o XP agora.' };

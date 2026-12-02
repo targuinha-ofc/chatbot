@@ -32,4 +32,17 @@ async function obterRanking(req, res) {
     }
 }
 
-module.exports = { obterRanking };
+async function obterMeuXP(req, res) {
+    try {
+        const jogador = await Jogador.findOne({ usuarioId: req.usuario.id }).select('xp -_id').lean();
+        const xp = jogador ? jogador.xp : 0;
+        const posicao = jogador ? (await Jogador.countDocuments({ xp: { $gt: xp } })) + 1 : null;
+
+        return res.status(200).json({ xp, titulo: tituloPorXp(xp), posicao });
+    } catch (erro) {
+        console.error('Erro ao carregar XP:', erro.message);
+        return res.status(500).json({ erro: 'Não foi possível carregar o seu XP.' });
+    }
+}
+
+module.exports = { obterRanking, obterMeuXP };

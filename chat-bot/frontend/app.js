@@ -13,6 +13,7 @@ const loginTab = document.getElementById('login-tab');
 const registerTab = document.getElementById('register-tab');
 const logoutButton = document.getElementById('logout-button');
 const adminLink = document.getElementById('admin-link');
+const xpBadge = document.getElementById('xp-badge');
 const form = document.getElementById('chat-form');
 const questionInput = document.getElementById('question');
 const conversation = document.getElementById('conversation');
@@ -151,6 +152,7 @@ function mostrarChat() {
     adminLink.hidden = lerToken()?.role !== 'admin';
     mostrarView('chat');
     carregarHistorico();
+    carregarMeuXp();
 }
 
 function sair() {
@@ -185,7 +187,10 @@ async function enviarPergunta(event) {
     const texto = pergunta || (documento ? 'Resuma este documento.' : 'Analise esta imagem.');
     const anexo = imagem || documento;
 
-    if (!anexo) adicionarMensagem('user', texto);
+    // A mensagem aparece na hora; a imagem usa uma prévia local, sem esperar o Cloudinary.
+    if (imagem) adicionarMensagem('user', texto, URL.createObjectURL(imagem));
+    else if (documento) adicionarMensagem('user', `📄 ${documento.name}: ${texto}`);
+    else adicionarMensagem('user', texto);
     questionInput.value = '';
     setLoading(true);
 
@@ -215,11 +220,17 @@ async function enviarPergunta(event) {
         if (response.status === 401) return sair();
         if (!response.ok) throw new Error(dados.erro || 'Não foi possível enviar a pergunta.');
 
-        if (imagem) adicionarMensagem('user', texto, dados.imagemUrl);
-        else if (documento) adicionarMensagem('user', `📄 ${documento.name}: ${texto}`);
-        adicionarMensagem('bot', dados.resposta, '', true);
+        const festejar = dados.xpAlterado > 0 || /parab[eé]ns|acertou/i.test(dados.resposta);
+        const mensagemBot = adicionarMensagem('bot', dados.resposta, '', festejar);
+
+        if (dados.xpAlterado) {
+            anexarChipXp(mensagemBot, dados.xpAlterado);
+            atualizarXp(dados.xp, true);
+        }
+
         limparAnexos();
         setStatus(dados.aviso
+            || (dados.xpAlterado ? `${dados.xpAlterado > 0 ? '+' : ''}${dados.xpAlterado} XP` : null)
             || (dados.documentoTruncado ? 'Documento muito longo: só o início foi analisado.' : 'Memória privada sincronizada'),
             Boolean(dados.aviso));
     } catch (erro) {
@@ -302,8 +313,40 @@ function adicionarMensagem(tipo, texto, imagemUrl = '', festejar = false) {
     conversation.appendChild(mensagem);
     conversation.scrollTop = conversation.scrollHeight;
 
-    if (festejar && tipo === 'bot' && /parab[eé]ns|acertou/i.test(texto) && window.confetti) {
+    if (festejar && tipo === 'bot' && window.confetti) {
         window.confetti({ particleCount: 140, spread: 80, origin: { y: 0.7 } });
+    }
+
+    return mensagem;
+}
+
+function anexarChipXp(mensagem, alteracao) {
+    const chip = document.createElement('div');
+    chip.className = `xp-chip ${alteracao > 0 ? 'xp-ganho' : 'xp-perda'}`;
+    chip.textContent = `⭐ ${alteracao > 0 ? '+' : ''}${alteracao} XP`;
+    mensagem.appendChild(chip);
+}
+
+function atualizarXp(xp, animar = false) {
+    if (typeof xp !== 'number') return;
+
+    xpBadge.textContent = `⭐ ${xp} XP`;
+
+    if (animar) {
+        xpBadge.classList.remove('xp-pulse');
+        void xpBadge.offsetWidth;
+        xpBadge.classList.add('xp-pulse');
+    }
+}
+
+async function carregarMeuXp() {
+    try {
+        const response = await fetch(`${apiBaseUrl}/api/ranking/meu`, { headers: headersAutenticados(false) });
+        const dados = await lerJson(response);
+
+        if (response.ok) atualizarXp(dados.xp);
+    } catch (erro) {
+        // O contador é secundário: falhar aqui não deve atrapalhar o chat.
     }
 }
 
@@ -412,6 +455,7 @@ async function carregarRanking() {
         }
 
         rankingStatus.textContent = '';
+        carregarMeuXp();
     } catch (erro) {
         rankingStatus.textContent = erro.message;
     }

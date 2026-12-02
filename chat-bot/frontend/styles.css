@@ -114,3 +114,11 @@ button { font: inherit; cursor: pointer; }
     .topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
     .sala-message { max-width: 92%; }
 }
+
+/* ---- XP ---- */
+.xp-badge { border: 1px solid #f0d9a0; border-radius: 5px; padding: 0.55rem 0.8rem; color: #8a5a00; background: #fff8e6; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+.xp-badge.xp-pulse { animation: xp-pulse 0.9s ease; }
+.xp-chip { display: inline-block; margin-top: 0.6rem; border-radius: 999px; padding: 0.2rem 0.7rem; font-size: 0.78rem; font-weight: 700; }
+.xp-chip.xp-ganho { color: #28734f; background: #d9f0e2; }
+.xp-chip.xp-perda { color: var(--danger); background: #f8ded9; }
+@keyframes xp-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.18); box-shadow: 0 0 0 6px rgba(240, 190, 60, 0.35); } 100% { transform: scale(1); } }
