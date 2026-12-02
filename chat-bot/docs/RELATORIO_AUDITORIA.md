@@ -7,79 +7,86 @@
 | Projeto | Campo Aberto |
 | Responsável | **Preencher nome** |
 | Repositório GitHub | **Preencher link** |
-| Frontend/Backend em produção | **Preencher links** |
-| Data da auditoria | 24/09/2026 |
+| Frontend em produção (Vercel) | **Preencher link** |
+| Backend em produção (Render) | https://chatbot-1-i0i5.onrender.com |
+| Data da auditoria | **Preencher data** |
 
 ## 2. Escopo
 
-Esta auditoria revisou o backend Express, a autenticação JWT, a memória no MongoDB Atlas, o Function Calling de clima, o upload multimodal e o novo endpoint público de saúde.
+Backend Express, autenticação JWT e RBAC, memória no MongoDB Atlas, Function Calling (clima e XP), upload multimodal, RAG com documentos, sala pública em tempo real, painel de métricas e o endpoint público de saúde.
 
 ## 3. Health Check
 
-Foi criada a rota pública:
+Rota pública (sem JWT):
 
 ```http
 GET /api/health
 ```
 
-Resposta esperada:
+Resposta com o banco funcionando (HTTP 200):
 
 ```json
-{
-  "status": "ok",
-  "servico": "campo-aberto",
-  "timestamp": "..."
-}
+{ "status": "ok", "bancoDeDados": "conectado", "servico": "campo-aberto", "timestamp": "..." }
 ```
 
-O endpoint foi validado localmente na porta 3001 e retornou HTTP 200. A rota não usa JWT, portanto pode ser cadastrada no UptimeRobot. O monitor externo ainda não foi configurado nesta máquina.
+Se o MongoDB não responder, a rota devolve HTTP 503 com `"status": "erro"` e `"bancoDeDados": "desconectado"`. O frontend consulta a rota ao carregar e mostra "Sistema operacional" ou "Sistema offline".
 
-O frontend consulta `/api/health` ao carregar e mostra `Sistema operacional` ou `API offline` no indicador visual do chat.
+**Print do health check:** *colar aqui a captura de `/api/health` em produção.*
+
+**UptimeRobot:** *informar se o monitor foi criado (URL `/api/health`, intervalo de 14 minutos).*
 
 ## 4. Matriz de Testes
 
-| Teste | Resultado | Evidência/observação |
-| --- | --- | --- |
-| Health check público | **PASSOU** | HTTP 200 com JSON `status: ok`. |
-| Status existente | **PASSOU** | `GET /api/status` manteve HTTP 200. |
-| Cadastro e login JWT | **PASSOU** | Cadastro HTTP 201 e login HTTP 200 com token. |
-| Chat sem autorização | **PASSOU** | HTTP 401 com `Token de acesso ausente`. |
-| Senha protegida | **PASSOU** | Hash bcrypt confirmado no MongoDB sem expor o valor. |
-| Histórico autenticado | **PASSOU** | Endpoint retornou HTTP 200 para usuário autenticado. |
-| Memória isolada por usuário | **PASSOU** | Consultas usam `usuarioId` do JWT. |
-| Upload de PDF | **PASSOU** | Arquivo rejeitado com HTTP 400. |
-| Upload de imagem para Cloudinary | **NÃO EXECUTADO** | Depende de imagem real e credenciais Cloudinary válidas no ambiente de teste. |
-| Análise Gemini Vision | **NÃO EXECUTADO** | Depende de upload bem-sucedido e quota disponível do modelo. |
-| Function Calling de clima | **PARCIAL** | Código e declaração testados estruturalmente; chamada externa depende de quota/chave OpenWeather. |
-| Logout e `localStorage` | **IMPLEMENTADO** | Fluxo está no frontend; teste visual automático foi limitado pelo navegador integrado. |
+A coluna **Local** mostra o que foi verificado por testes automatizados sem MongoDB nem Gemini reais. A coluna **Produção** deve ser preenchida pelo responsável após executar o roteiro no link da Vercel (`PASSOU` ou `FALHOU`).
+
+| Teste | Local | Produção | Observação |
+| --- | --- | --- | --- |
+| Health check público | PASSOU | _preencher_ | Local sem Mongo devolve 503 `desconectado`; com Mongo deve devolver 200. |
+| `GET /api/status` | PASSOU | _preencher_ | HTTP 200. |
+| Cadastro e login JWT | NÃO TESTADO | _preencher_ | Depende do MongoDB. |
+| Senha com bcrypt no Atlas | NÃO TESTADO | _preencher_ | Conferir `$2a$10$...` em Browse Collections. |
+| Rota sem token retorna 401 | NÃO TESTADO | _preencher_ | Testar no Insomnia sem `Authorization`. |
+| Acesso em aba anônima | NÃO TESTADO | _preencher_ | Deve mostrar a tela de login. |
+| Logout e login persistente (F5) | PASSOU | _preencher_ | Testado na interface com mocks. |
+| Memória e "Limpar Conversa" | NÃO TESTADO | _preencher_ | Depende do MongoDB e do Gemini. |
+| Upload de PDF na rota de imagem | NÃO TESTADO | _preencher_ | Deve retornar 400. |
+| Upload de imagem (Cloudinary + Vision) | NÃO TESTADO | _preencher_ | Depende das credenciais e da quota. |
+| Function Calling de clima | NÃO TESTADO | _preencher_ | Depende de `WEATHER_API_KEY` e quota. |
+| XP e ranking (charada) | NÃO TESTADO | _preencher_ | Confirmar coleção `jogadores` no Atlas. |
+| RAG: leitura de PDF | PASSOU | _preencher_ | Extração de texto validada com PDF real. |
+| RAG: PDF corrompido | PASSOU | _preencher_ | Erro tratado, rota responde 400. |
+| RAG: pergunta fora do documento | NÃO TESTADO | _preencher_ | Deve responder "não encontrei essa informação". |
+| Sala: broadcast entre duas abas | PASSOU | _preencher_ | Testado com dois clientes Socket.io. |
+| Sala: bot só responde a `@gemini` | PASSOU | _preencher_ | Sem o gatilho o bot fica em silêncio. |
+| Sala: conexão sem token recusada | PASSOU | _preencher_ | Token ausente ou inválido é rejeitado. |
+| Painel: `apenasAdmin` bloqueia usuário comum | PASSOU | _preencher_ | HTTP 403. |
+| Painel: métricas e gráfico | NÃO TESTADO | _preencher_ | Requer MongoDB e usuário com `role: admin`. |
 
 ## 5. Bugs Encontrados e Corrigidos
 
-### Histórico incompatível com Gemini
-
-O Gemini recusou o histórico porque documentos Mongoose carregavam `_id` dentro de `parts` e, em outro cenário, o primeiro item era `model` em vez de `user`. O controller passou a normalizar o histórico, remover IDs internos, descartar respostas iniciais e combinar papéis repetidos.
-
-### Instância antiga na porta local
-
-Durante a auditoria, uma instância antiga do `server.js` permaneceu ocupando a porta 3000 e não possuía as rotas novas. O processo foi encerrado e o backend atual foi validado em uma porta livre. Em produção, o deploy deve ser reiniciado após cada atualização.
-
-### Quota do Gemini
-
-O plano gratuito retornou HTTP 429 depois do limite de requisições. O backend passou a diferenciar 429 e 503 de erros internos, e o relatório registra a limitação em vez de mascará-la.
+- **Histórico incompatível com Gemini:** documentos Mongoose levavam `_id` dentro de `parts` e, em outro cenário, o primeiro item era `model`. O controller passou a normalizar o histórico, remover IDs, descartar respostas iniciais, combinar papéis repetidos e garantir que termine em `model`.
+- **Ordem das mensagens:** pergunta e resposta eram gravadas no mesmo milissegundo, e o desempate podia inverter a ordem. Agora a resposta recebe `dataHora` +1 ms e a ordenação desempata por `_id`.
+- **E-mail duplicado e tipos inválidos:** o cadastro devolvia 500 em corrida de cadastro e quebrava com campos que não eram texto. Agora retorna 409 e 400.
+- **Imagem órfã no Cloudinary:** o upload acontecia antes da análise do Gemini. Agora acontece depois do sucesso.
+- **CORS:** a Vercel gera um domínio por branch e por deploy, que o backend bloqueava. O backend passou a aceitar os domínios do projeto.
+- **Leitor de PDF:** a versão 1.1.1 de `pdf-parse` falhou com um PDF válido (`bad XRef entry`). A biblioteca foi atualizada para a versão 2.x.
+- **Instância antiga na porta local:** um `server.js` antigo ocupava a porta 3000 sem as rotas novas. Reiniciar o processo após cada atualização.
+- **Quota do Gemini:** o plano gratuito retorna 429. O backend diferencia 429 e 503 de erros internos e tenta modelos alternativos.
 
 ## 6. Segurança e Integridade
 
-- `.env` e `node_modules` permanecem ignorados pelo Git.
-- `.env.example` lista as variáveis sem valores reais.
-- Chat, histórico, limpeza e visão exigem `Authorization: Bearer <TOKEN>`.
-- Senhas são armazenadas com bcrypt.
-- Conteúdo Markdown é sanitizado no frontend com DOMPurify.
-- Upload aceita apenas imagens de até 5 MB.
+- `.env` e `node_modules` ignorados pelo Git; `.env.example` sem valores reais.
+- Rotas privadas e WebSocket exigem JWT válido; métricas exigem `role: admin` (403 caso contrário).
+- Senhas com bcrypt; rate limit em login/cadastro e no chat público.
+- Uploads só de imagem (JPEG, PNG, WebP, HEIC) ou PDF/TXT, em memória, até 5 MB.
+- XP e autor das mensagens da sala vêm do token, nunca do cliente.
+- Markdown sanitizado com DOMPurify; textos de usuários escapados.
+- Soma de tokens feita no MongoDB com `aggregate()`, sem laços no Node.
 
 ## 7. Disponibilidade e Próximos Passos
 
-1. Configurar um monitor HTTP no UptimeRobot para `/api/health` a cada 14 minutos.
-2. Cadastrar no Render todas as variáveis de `.env.example`.
-3. Preencher os links de GitHub, frontend e backend no cabeçalho.
-4. Repetir os testes multimodais com uma imagem real e registrar um print do Cloudinary.
-5. Gerar PDF deste relatório, se a entrega exigir o formato PDF.
+1. Executar o roteiro da coluna **Produção** e anotar o resultado de cada item, inclusive as falhas.
+2. Criar o monitor no UptimeRobot para `/api/health` a cada 14 minutos.
+3. Promover o próprio usuário a `admin` no Atlas e entrar de novo para testar o painel.
+4. Capturar os prints (health check, Cloudinary, coleção `jogadores`, painel).
+5. Preencher nome, links e data no cabeçalho e exportar este relatório em PDF, se a entrega exigir.

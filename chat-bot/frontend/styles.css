@@ -82,3 +82,35 @@ button { font: inherit; cursor: pointer; }
     .file-picker { text-align: center; }
     .composer button { width: 100%; }
 }
+/* ---- Navegação, sala pública, ranking e painel ---- */
+.view-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.view-tab { border: 1px solid var(--line); border-radius: 5px; padding: 0.6rem 0.9rem; color: var(--muted); background: rgba(255, 255, 255, 0.7); font-size: 0.85rem; font-weight: 700; }
+.view-tab:hover { border-color: var(--accent); color: var(--accent-dark); }
+.view-tab.active { border-color: var(--ink); color: white; background: var(--ink); }
+.admin-link { border: 1px solid var(--line); border-radius: 5px; padding: 0.7rem 0.9rem; color: var(--ink); background: white; font-size: 0.82rem; font-weight: 700; text-decoration: none; }
+.admin-link:hover { border-color: var(--accent); color: var(--accent-dark); }
+.sala-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--line); padding: 0.9rem 1.2rem; }
+.online-count { color: #28734f; font-size: 0.8rem; font-weight: 700; }
+.sala-conversation { gap: 0.8rem; }
+.sala-message { max-width: 78%; padding: 0.7rem 0.9rem; border-radius: 6px; line-height: 1.5; border: 1px solid var(--line); background: #fbfdfb; }
+.sala-message .sala-autor { display: block; margin-bottom: 0.2rem; color: var(--accent-dark); font-size: 0.72rem; font-weight: 700; }
+.sala-message.sala-minha { align-self: end; color: white; background: var(--ink); border-color: var(--ink); }
+.sala-message.sala-minha .sala-autor { color: #b8d8c8; }
+.sala-message.sala-bot { align-self: start; border-color: #efc5bc; background: #fff8f6; }
+.sala-message p:first-of-type { margin-top: 0; }
+.sala-message p:last-child { margin-bottom: 0; }
+.sala-input { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding: 0.85rem; color: var(--ink); background: #fbfdfb; font: inherit; }
+.sala-input:focus { border-color: var(--accent); outline: 2px solid rgba(230, 110, 60, 0.16); }
+.ranking-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.2rem 1.5rem 0; }
+.ranking-header h2 { margin: 0 0 0.3rem; font-size: 1.5rem; }
+.ranking-header p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.ranking-table { width: calc(100% - 3rem); margin: 1rem 1.5rem; border-collapse: collapse; }
+.ranking-table th { padding: 0.6rem; border-bottom: 2px solid var(--line); color: var(--muted); font-size: 0.72rem; text-align: left; text-transform: uppercase; letter-spacing: 0.08em; }
+.ranking-table td { padding: 0.8rem 0.6rem; border-bottom: 1px solid var(--line); }
+.ranking-table td:first-child { width: 3rem; font-size: 1.2rem; }
+.ranking-table td:last-child { font-weight: 700; text-align: right; }
+.ranking-table tr:first-child td { background: #fff8e8; font-weight: 700; }
+@media (max-width: 600px) {
+    .topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+    .sala-message { max-width: 92%; }
+}

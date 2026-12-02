@@ -25,7 +25,7 @@ try {
 const outputDirectory = path.join(__dirname, 'dist');
 fs.mkdirSync(outputDirectory, { recursive: true });
 
-for (const file of ['index.html', 'app.js', 'styles.css']) {
+for (const file of ['index.html', 'app.js', 'styles.css', 'dashboard.html', 'dashboard.js']) {
     fs.copyFileSync(path.join(__dirname, file), path.join(outputDirectory, file));
 }
 

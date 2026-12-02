@@ -1,92 +1,80 @@
 # Campo Aberto
 
-Agente de IA com memória persistente usando Node.js, Express, Gemini e MongoDB Atlas.
+Agente de IA em nuvem com memória persistente, autenticação JWT, visão computacional, leitura de documentos (RAG), jogo com XP, sala pública em tempo real e painel administrativo.
+
+**Stack:** Node.js, Express, MongoDB Atlas (Mongoose), Google Gemini, Socket.io, Cloudinary, OpenWeatherMap, Chart.js. Frontend em HTML/CSS/JS puro (sem framework).
 
 ## Estrutura
 
-- `frontend/`: interface estática (`index.html`, `app.js` e `styles.css`).
-- `backend/`: API Express, autenticação, chat, modelos e integração com MongoDB.
-
-## Deploy separado
-
-### Backend
-
-O arquivo `render.yaml` configura um Web Service gratuito no Render com raiz `backend/`, `npm install` e `npm start`. Crie o serviço pelo Blueprint do Render usando esse arquivo, conecte o repositório e preencha as variáveis secretas solicitadas antes do deploy. `GEMINI_API_KEY` é necessária para iniciar o servidor. `MONGO_URI` e `JWT_SECRET` são necessárias para cadastro, login e recursos de memória do frontend; sem elas, esses endpoints retornam erro de serviço indisponível. As chaves de clima e Cloudinary só são necessárias para esses recursos opcionais. O backend usa `process.env.PORT` automaticamente e não serve os arquivos estáticos.
-
-### Frontend
-
-O frontend usa HTML, CSS e JavaScript sem Vite ou Next.js. Na Vercel, use a raiz do repositório (`./`) como **Root Directory**. O `vercel.json` da raiz executa o build de `frontend/` e publica `frontend/dist`, gerando `api-config.js` apontando para `https://chatbot-1-i0i5.onrender.com`. Se o projeto Vercel estiver configurado diretamente para a subpasta `frontend/`, o `frontend/vercel.json` também permite esse modo. `API_BASE_URL` pode ser configurada na Vercel para substituir a URL padrão da API.
-
-Os domínios `https://chatbot-flame-nu.vercel.app` e `https://chatbot-1-i0i5.onrender.com` já estão configurados para produção. O Render libera a origem da Vercel no CORS; se usar um domínio personalizado na Vercel, adicione-o à variável `CORS_ORIGINS` no Render, sem barra final, e reimplante o serviço. Não use `VITE_API_URL` ou `NEXT_PUBLIC_API_URL`: este projeto não usa esses frameworks.
-
-No Render, defina `CORS_ORIGINS` com as origens exatas da Vercel, separadas por vírgula e sem barras finais, por exemplo `https://seu-projeto.vercel.app,https://www.seudominio.com`. Adicione também o domínio de produção personalizado, se houver. As origens locais `localhost` e `127.0.0.1` nas portas 5173 e 5500 já são permitidas para desenvolvimento. Reimplante o serviço depois de alterar as variáveis.
-
-Para testar localmente, sirva `frontend/` por um servidor estático e rode o backend em `http://localhost:3000`. O arquivo `frontend/api-config.js` já aponta para esse endereço local.
-
-## Configuração
-
-1. Entre na pasta do backend:
-
-   ```bash
-   cd backend
-   ```
-
-2. Instale as dependências:
-
-   ```bash
-   npm install
-   ```
-
-3. Copie `.env.example` para `.env` e preencha `GEMINI_API_KEY`, `MONGO_URI`, `WEATHER_API_KEY`, `JWT_SECRET` e as três variáveis do Cloudinary.
-
-4. Inicie o servidor:
-
-   ```bash
-   npm start
-   ```
-
-Abra o frontend separadamente no navegador. A API ficará disponível em `http://localhost:3000`.
-
-### Agente CLI
-
-Para executar o agente no terminal, configure `GEMINI_API_KEY` no `.env` e rode:
-
-```bash
-npm run cli
+```
+frontend/   index.html, app.js, dashboard.html, dashboard.js, styles.css, build.js
+backend/
+  server.js            maestro: Express, CORS, rate limit, Mongo, Socket.io
+  models/              Usuario, Mensagem, Jogador, MensagemSala
+  routes/              authRoutes, chatRoutes, rankingRoutes, analyticsRoutes
+  controllers/         auth, chat (Gemini + ferramentas), document (RAG), ranking, analytics
+  middlewares/         authMiddleware (JWT), apenasAdmin (RBAC)
+  sockets/             salaPublica (WebSocket + bot moderador)
+docs/       relatórios de release e de auditoria
 ```
 
-O CLI em `backend/index.js` pede ao Gemini uma explicação curta sobre JavaScript, com a persona de um cientista maluco e bem-humorado. O `.gitignore` exclui arquivos `.env` e `node_modules/`; nunca coloque chaves reais no repositório.
+## Funcionalidades
+
+| Recurso | Descrição |
+| --- | --- |
+| Memória | Histórico por usuário no MongoDB (20 mensagens de contexto); botão "Limpar Conversa". |
+| Autenticação | Cadastro e login com bcrypt + JWT (7 dias); logout; login persiste após F5. |
+| Markdown | Respostas renderizadas com `marked` e sanitizadas com DOMPurify. |
+| Function Calling | `buscarClimaTempoReal` (OpenWeatherMap) e `adicionarXP` (jogo). |
+| Visão | Upload de imagem (Multer em memória), Cloudinary e Gemini Vision. |
+| RAG | `POST /api/chat/documento`: PDF/TXT de até 5 MB; resposta só com base no documento. |
+| Jogo e ranking | Peça uma charada ao agente; acertos dão +50 XP. `GET /api/ranking` mostra o Top 10 com títulos. |
+| Sala pública | Socket.io com JWT; o bot responde só quando chamado com `@gemini` ou `@bot`; contador de usuários online. |
+| Painel admin | `dashboard.html`: tokens gastos, mensagens e usuários (Aggregation Pipeline) com atualização em tempo real. |
+| Health check | `GET /api/health` testa o MongoDB e devolve `bancoDeDados: "conectado"`. |
 
 ## Endpoints
 
-- `GET /api/status`: verifica se o servidor está operacional.
-- `GET /api/health`: health check público para Render, balanceadores e UptimeRobot.
-- `POST /api/chat`: endpoint público do agente; recebe `{ "pergunta": "..." }` e retorna uma resposta sem persistir histórico.
-- `POST /api/chat/conversa`: recebe `{ "pergunta": "..." }` e retorna uma resposta com contexto e histórico do usuário autenticado.
-- `GET /api/chat/historico`: retorna o histórico autenticado, incluindo URLs das imagens.
-- `POST /api/chat/vision`: recebe `multipart/form-data` com `imagem` e `prompt`.
-- `DELETE /api/chat/limpar`: apaga o histórico do usuário autenticado no MongoDB.
+Públicos: `GET /api/status`, `GET /api/health`, `POST /api/chat` (sem memória, 10 req/min), `POST /api/auth/register`, `POST /api/auth/login`.
 
-### Autenticação
+Exigem `Authorization: Bearer <TOKEN>`:
 
-- `POST /api/auth/register`: cria um usuário e armazena a senha com bcrypt.
-- `POST /api/auth/login`: valida as credenciais e retorna um JWT válido por 7 dias.
-- `POST /api/chat/conversa`, `GET /api/chat/historico`, `POST /api/chat/vision` e `DELETE /api/chat/limpar`: exigem `Authorization: Bearer <TOKEN>`.
+- `POST /api/chat/conversa`, `GET /api/chat/historico`, `DELETE /api/chat/limpar`
+- `POST /api/chat/vision` (campos `imagem` e `prompt`)
+- `POST /api/chat/documento` (campos `documento` e `pergunta`)
+- `GET /api/ranking`
+- `GET /api/analytics/tokens`: só `role: "admin"` (senão 403)
 
-O frontend renderiza as respostas Markdown com `marked.js` e sanitiza o HTML antes de exibi-lo.
+WebSocket: conecta em `io(API_URL, { auth: { token } })`. Eventos: `novaMensagem` (cliente), `mensagemRecebida`, `historicoSala`, `usuariosOnline`, `erroSala` (servidor).
 
-### Memória persistente no MongoDB Atlas
+## Como virar administrador
 
-O frontend autenticado envia mensagens para `POST /api/chat/conversa`. O backend carrega as 20 mensagens mais recentes daquele usuário, normaliza o histórico para o formato do Gemini, gera a resposta e grava a pergunta e a resposta em `Mensagem` no MongoDB. O histórico é isolado por usuário e continua disponível após recarregar ou reabrir a página. `DELETE /api/chat/limpar` apaga somente a memória do usuário autenticado. `MONGO_URI` deve estar configurada localmente e nas variáveis do Render. O endpoint público simples `POST /api/chat` não usa memória.
+1. Crie sua conta normalmente.
+2. No MongoDB Atlas (Browse Collections, `usuarios`), altere o campo `role` do seu usuário de `user` para `admin` (se o campo não existir, adicione como String).
+3. **Saia e entre de novo** no site: o `role` vai dentro do token JWT, que só é emitido no login.
+4. O botão "📊 Painel" aparece no topo.
 
-Para testar o endpoint público no Insomnia ou Postman, envie um `POST` para `http://localhost:3000/api/chat` com `Content-Type: application/json` e o corpo `{ "pergunta": "Me explique o que é uma API REST." }`. Um corpo vazio ou sem uma pergunta válida retorna HTTP 400. A API e `GET /api/status` iniciam sem conexão com o MongoDB; os endpoints de autenticação e histórico precisam de `MONGO_URI`.
+## Configuração local
 
-## Function Calling
+```bash
+cd backend
+npm install
+cp .env.example .env   # preencha as chaves
+npm start              # http://localhost:3000
+```
 
-Quando a pergunta envolve tempo, temperatura ou chuva, o Gemini pode chamar automaticamente a ferramenta `buscarClimaTempoReal`. O backend consulta a OpenWeatherMap e devolve a temperatura, sensação térmica, descrição, umidade e vento para que o Gemini produza a resposta final.
+Sirva a pasta `frontend/` com um servidor estático (porta 5500 ou 5173). O `frontend/api-config.js` de desenvolvimento deve apontar para `http://localhost:3000`. Requer Node 22.3 ou superior.
 
-Para ativar essa ferramenta, crie uma chave gratuita em [OpenWeatherMap](https://openweathermap.org/) e configure `WEATHER_API_KEY` no `.env` local e nas variáveis do Render.
+Variáveis (`backend/.env.example`): `GEMINI_API_KEY` (obrigatória), `MONGO_URI`, `JWT_SECRET`, `CORS_ORIGINS`, `WEATHER_API_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `GEMINI_MODEL`, `GEMINI_VISION_MODEL`.
 
-## Imagens e Cloudinary
+## Deploy
 
-Imagens de até 5 MB são recebidas pelo Multer em memória, enviadas para o Cloudinary e analisadas pelo Gemini Vision. PDFs, arquivos não-imagem e arquivos acima do limite são rejeitados com HTTP 400. A URL segura retornada pelo Cloudinary é salva no histórico do usuário.
+**Backend (Render):** `render.yaml` cria o Web Service com raiz `backend/`, `npm install` e `npm start`. Preencha as variáveis secretas. No MongoDB Atlas, libere `0.0.0.0/0` em Network Access. O Socket.io funciona no plano gratuito, mas o serviço dorme após 15 minutos sem requisições; use o UptimeRobot em `/api/health` a cada 14 minutos.
+
+**Frontend (Vercel):** se o projeto Vercel usa Root Directory `frontend`, vale o `frontend/vercel.json`. Se usa a raiz (`./`), vale o `vercel.json` da raiz. O build gera `api-config.js` com `API_BASE_URL` (padrão `https://chatbot-1-i0i5.onrender.com`).
+
+**CORS:** o backend aceita as origens em `CORS_ORIGINS` (separadas por vírgula, sem barra final), localhost e os domínios `frontend-*-targuinha-ofcs-projects.vercel.app`. Para outro projeto ou domínio na Vercel, adicione-o em `CORS_ORIGINS`.
+
+## Segurança
+
+Senhas com bcrypt; JWT em todas as rotas privadas e no WebSocket; rate limit em `/api/auth` e `/api/chat` público; uploads só de imagens (JPEG, PNG, WebP, HEIC) ou PDF/TXT em memória, até 5 MB; identidade (XP, autor da sala) sempre lida do token, nunca do cliente; `.env` fora do Git.

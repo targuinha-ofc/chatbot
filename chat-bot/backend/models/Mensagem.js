@@ -5,6 +5,7 @@ const mensagemSchema = new mongoose.Schema({
     role: { type: String, enum: ['user', 'model'], required: true },
     parts: [{ text: { type: String, required: true } }],
     imagemUrl: { type: String, default: null },
+    tokensGastos: { type: Number, default: 0 },
     dataHora: { type: Date, default: Date.now }
 });
 

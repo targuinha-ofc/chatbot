@@ -1,12 +1,17 @@
 require('dotenv').config();
 
+const http = require('http');
 const cors = require('cors');
 const express = require('express');
 const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
+const { Server } = require('socket.io');
 const authRoutes = require('./routes/authRoutes');
 const chatRoutes = require('./routes/chatRoutes');
+const rankingRoutes = require('./routes/rankingRoutes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
 const { conversarPublico } = require('./controllers/chatController');
+const { registrarSala } = require('./sockets/salaPublica');
 
 const apiKey = process.env.GEMINI_API_KEY;
 const mongoUri = process.env.MONGO_URI;
@@ -36,11 +41,10 @@ app.set('trust proxy', 1);
 // Domínios de produção/preview do projeto "frontend" no time targuinha-ofcs na Vercel.
 const origemVercelDoProjeto = /^https:\/\/frontend(-[a-z0-9-]+)?-targuinha-ofcs-projects\.vercel\.app$/;
 
+const origemPermitida = (origem) => !origem || origensCors.has(origem) || origemVercelDoProjeto.test(origem);
+
 app.use(cors({
-    origin: (origem, callback) => callback(
-        null,
-        !origem || origensCors.has(origem) || origemVercelDoProjeto.test(origem)
-    )
+    origin: (origem, callback) => callback(null, origemPermitida(origem))
 }));
 app.use(express.json({ limit: '100kb' }));
 
@@ -63,14 +67,6 @@ app.get('/api/status', (req, res) => {
     res.status(200).json({ status: 'Servidor da IA Operacional' });
 });
 
-app.get('/api/health', (req, res) => {
-    res.status(200).json({
-        status: 'ok',
-        servico: 'campo-aberto',
-        timestamp: new Date().toISOString()
-    });
-});
-
 let conexaoMongo;
 
 function conectarMongo() {
@@ -79,7 +75,7 @@ function conectarMongo() {
     }
 
     if (!conexaoMongo) {
-        conexaoMongo = mongoose.connect(mongoUri)
+        conexaoMongo = mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 8000 })
             .then(() => console.log('Conectado ao MongoDB Atlas.'))
             .catch((erro) => {
                 conexaoMongo = undefined;
@@ -89,6 +85,24 @@ function conectarMongo() {
 
     return conexaoMongo;
 }
+
+// Health check público: confirma que a API está viva e que o MongoDB responde.
+app.get('/api/health', async (req, res) => {
+    const base = { servico: 'campo-aberto', timestamp: new Date().toISOString() };
+
+    try {
+        await conectarMongo();
+        await Promise.race([
+            mongoose.connection.db.admin().ping(),
+            new Promise((_, rejeitar) => setTimeout(() => rejeitar(new Error('timeout')), 5000))
+        ]);
+
+        return res.status(200).json({ status: 'ok', bancoDeDados: 'conectado', ...base });
+    } catch (erro) {
+        console.error('Health check: banco indisponível:', erro.message);
+        return res.status(503).json({ status: 'erro', bancoDeDados: 'desconectado', ...base });
+    }
+});
 
 async function exigirMongo(req, res, next) {
     try {
@@ -103,9 +117,18 @@ async function exigirMongo(req, res, next) {
 app.post('/api/chat', limiteChatPublico, conversarPublico);
 app.use('/api/auth', limiteAuth, exigirMongo, authRoutes);
 app.use('/api/chat', exigirMongo, chatRoutes);
+app.use('/api/ranking', exigirMongo, rankingRoutes);
+app.use('/api/analytics', exigirMongo, analyticsRoutes);
+
+const servidor = http.createServer(app);
+const io = new Server(servidor, {
+    cors: { origin: (origem, callback) => callback(null, origemPermitida(origem)) }
+});
+
+registrarSala(io, { conectarMongo });
 
 if (require.main === module) {
-    app.listen(porta, () => {
+    servidor.listen(porta, () => {
         console.log(`Servidor da IA rodando na porta ${porta}`);
     });
 }

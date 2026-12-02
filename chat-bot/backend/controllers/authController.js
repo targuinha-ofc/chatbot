@@ -3,7 +3,7 @@ const Usuario = require('../models/Usuario');
 
 function gerarToken(usuario) {
     return jwt.sign(
-        { id: usuario._id.toString(), nome: usuario.nome, email: usuario.email },
+        { id: usuario._id.toString(), nome: usuario.nome, email: usuario.email, role: usuario.role || 'user' },
         process.env.JWT_SECRET,
         { expiresIn: '7d' }
     );
@@ -38,7 +38,7 @@ async function registrar(req, res) {
         return res.status(201).json({
             sucesso: true,
             token: gerarToken(usuario),
-            usuario: { nome: usuario.nome, email: usuario.email }
+            usuario: { nome: usuario.nome, email: usuario.email, role: usuario.role || 'user' }
         });
     } catch (erro) {
         if (erro.code === 11000) {
@@ -72,7 +72,7 @@ async function entrar(req, res) {
         return res.status(200).json({
             sucesso: true,
             token: gerarToken(usuario),
-            usuario: { nome: usuario.nome, email: usuario.email }
+            usuario: { nome: usuario.nome, email: usuario.email, role: usuario.role || 'user' }
         });
     } catch (erro) {
         console.error('Erro no login:', erro.message);

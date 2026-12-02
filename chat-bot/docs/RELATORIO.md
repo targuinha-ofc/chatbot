@@ -20,49 +20,54 @@ Nesta evolução, o agente também ganhou Function Calling: ele pode consultar o
 
 Também foi adicionada autenticação JWT: cadastro, login, senha com bcrypt, middleware Bearer e memória isolada por usuário.
 
-Por fim, a sprint multimodal adicionou upload de imagens para o Cloudinary, análise visual pelo Gemini e histórico persistente das URLs de mídia.
+A sprint multimodal adicionou upload de imagens para o Cloudinary, análise visual pelo Gemini e histórico persistente das URLs de mídia.
+
+As sprints seguintes adicionaram: health check com verificação do MongoDB; leitura de documentos PDF/TXT com RAG; sala pública em tempo real com Socket.io e bot moderador (`@gemini`); sistema de XP e ranking via Function Calling; e um painel administrativo (RBAC) com métricas de tokens calculadas por Aggregation Pipeline.
 
 ## 3. Arquitetura em Nuvem
 
 ```mermaid
 flowchart LR
-    U[Usuário no navegador] --> F[Frontend public/]
-    F -->|POST /api/chat/conversa autenticado| E[Express no Node.js]
+    U[Usuário no navegador] --> V[Frontend na Vercel]
+    V -->|REST + JWT| E[API Express no Render]
+    V <-->|WebSocket + JWT| E
     X[Cliente externo] -->|POST /api/chat público| E
-    E --> C[chatController]
-    C -->|Histórico| M[(MongoDB Atlas)]
-    C -->|Prompt + contexto| G[Google Gemini API]
-    G --> C
-    C -->|Resposta Markdown| F
-    F -->|DELETE /api/chat/limpar| E
+    E --> C[Controllers]
+    C -->|Histórico, XP, métricas| M[(MongoDB Atlas)]
+    C -->|Prompt, ferramentas, imagens, RAG| G[Google Gemini API]
+    C -->|Upload de imagens| CL[Cloudinary]
+    C -->|Clima| W[OpenWeatherMap]
+    UP[UptimeRobot] -->|GET /api/health| E
 ```
 
 ### Serviços e tecnologias
 
 - **Node.js + Express:** servidor HTTP e roteamento da API.
-- **MongoDB Atlas + Mongoose:** banco de dados em nuvem e modelagem das mensagens.
-- **Google Gemini API:** geração das respostas com personalidade de narrador esportivo.
-- **Marked.js:** conversão de Markdown para HTML no frontend.
-- **DOMPurify:** sanitização do HTML gerado antes da exibição.
-- **OpenWeatherMap:** dados atuais de temperatura e condições climáticas acionados pelo agente.
-- **CORS e variáveis de ambiente:** integração entre clientes e proteção de credenciais.
-- **bcryptjs + JWT:** hash de senhas e autenticação stateless das rotas privadas.
-- **Multer + Cloudinary + Gemini Vision:** upload persistente e análise multimodal de imagens.
+- **MongoDB Atlas + Mongoose:** usuários, mensagens, jogadores e sala pública.
+- **Google Gemini API:** respostas, Function Calling, visão e RAG.
+- **Socket.io:** sala pública em tempo real, autenticada por JWT.
+- **bcryptjs + JWT:** senhas com hash e autenticação stateless; `role` no token (RBAC).
+- **Multer + Cloudinary:** upload em memória e armazenamento persistente de imagens.
+- **pdf-parse:** extração de texto de PDFs para o RAG.
+- **Chart.js:** gráficos do painel administrativo.
+- **Marked.js + DOMPurify:** Markdown sanitizado no frontend.
+- **Vercel (frontend) e Render (backend):** deploy separado, com CORS configurado.
 
 ### Organização do código
 
-- `server.js`: inicialização do Express, conexão com o banco e arquivos estáticos.
-- `models/Mensagem.js`: schema e model Mongoose.
-- `controllers/chatController.js`: memória, prompt, chamada Gemini e tratamento de erros.
-- `routes/chatRoutes.js`: endpoints de conversa.
-- `public/`: interface web e comportamento do chat.
+- `backend/server.js`: Express, CORS, rate limit, conexão Mongo e Socket.io.
+- `backend/models/`: `Usuario`, `Mensagem`, `Jogador`, `MensagemSala`.
+- `backend/routes/` e `backend/controllers/`: auth, chat, documento, ranking e analytics.
+- `backend/middlewares/`: `authMiddleware` e `apenasAdmin`.
+- `backend/sockets/salaPublica.js`: sala em tempo real.
+- `frontend/`: interface do chat e `dashboard.html`.
 
 ## 4. Trecho de Código-Chave
 
 O histórico é convertido para o formato aceito pelo Gemini, removendo IDs internos do MongoDB. Em seguida, o chat usa esse contexto antes de enviar a nova pergunta:
 
 ```js
-const historicoSalvo = await Mensagem.find()
+const historicoSalvo = await Mensagem.find({ usuarioId })
     .select('role parts -_id')
     .sort({ dataHora: -1 })
     .limit(20)
@@ -99,14 +104,7 @@ As respostas passam por `marked.parse()` para exibir títulos, listas e blocos d
 
 ## 6. Testes Realizados
 
-- Conexão real com o MongoDB Atlas confirmada.
-- `GET /api/status` retornando HTTP 200.
-- `POST /api/chat` sem pergunta retornando HTTP 400, sem exigir autenticação ou MongoDB.
-- Frontend autenticado utilizando `POST /api/chat/conversa` para manter o histórico do usuário.
-- Frontend carregando em `http://localhost:3000`.
-- Bibliotecas `marked.js` e DOMPurify carregadas no navegador.
-- Envio de mensagem com `Enter` confirmado.
-- `.env` e `node_modules` mantidos fora do Git.
+Veja a matriz completa em `RELATORIO_AUDITORIA.md`. Resumo dos testes automatizados executados localmente: health check, bloqueio por JWT e por `role`, extração de PDF, prompt anti-alucinação, sala em tempo real (broadcast, gatilho `@gemini`, recusa sem token) e interface (login persistente, ranking, modo documento).
 
 ## 7. Link de Produção
 
@@ -116,6 +114,6 @@ As respostas passam por `marked.parse()` para exibir títulos, listas e blocos d
 ## 8. Próximos Passos
 
 1. Publicar o repositório oficial da equipe no GitHub.
-2. Configurar `GEMINI_API_KEY`, `MONGO_URI` e `PORT` nas variáveis de ambiente do Render.
+2. Configurar as variáveis de ambiente do Render (todas as de `backend/.env.example`).
 3. Atualizar os links desta seção com as URLs de produção.
 4. Adicionar prints do frontend e do MongoDB Atlas à entrega final.
