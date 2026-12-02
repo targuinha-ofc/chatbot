@@ -21,7 +21,7 @@ const origensCors = new Set([
     'http://127.0.0.1:5173',
     'http://localhost:5500',
     'http://127.0.0.1:5500',
-    'https://frontend-rouge-beta-68.vercel.app',
+    'https://chatbot-flame-nu.vercel.app',
     ...(process.env.CORS_ORIGINS || '')
         .split(',')
         .map((origem) => origem.trim().replace(/\/+$/, ''))
