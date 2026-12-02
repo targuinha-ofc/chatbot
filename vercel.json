@@ -1,0 +1,4 @@
+{
+  "buildCommand": "node frontend/build.js",
+  "outputDirectory": "frontend/dist"
+}

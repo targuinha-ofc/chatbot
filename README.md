@@ -15,7 +15,7 @@ O arquivo `render.yaml` configura um Web Service gratuito no Render com raiz `ba
 
 ### Frontend
 
-O frontend usa HTML, CSS e JavaScript sem Vite ou Next.js. No Vercel, configure `frontend/` como **Root Directory**. O `frontend/vercel.json` executa o build estático e gera `api-config.js` apontando para `https://chatbot-1-i0i5.onrender.com`. Se preferir, configure `API_BASE_URL` na Vercel para substituir essa URL.
+O frontend usa HTML, CSS e JavaScript sem Vite ou Next.js. Na Vercel, use a raiz do repositório (`./`) como **Root Directory**. O `vercel.json` da raiz executa o build de `frontend/` e publica `frontend/dist`, gerando `api-config.js` apontando para `https://chatbot-1-i0i5.onrender.com`. Se o projeto Vercel estiver configurado diretamente para a subpasta `frontend/`, o `frontend/vercel.json` também permite esse modo. `API_BASE_URL` pode ser configurada na Vercel para substituir a URL padrão da API.
 
 Os domínios `https://chatbot-flame-nu.vercel.app` e `https://chatbot-1-i0i5.onrender.com` já estão configurados para produção. O Render libera a origem da Vercel no CORS; se usar um domínio personalizado na Vercel, adicione-o à variável `CORS_ORIGINS` no Render, sem barra final, e reimplante o serviço. Não use `VITE_API_URL` ou `NEXT_PUBLIC_API_URL`: este projeto não usa esses frameworks.
 
